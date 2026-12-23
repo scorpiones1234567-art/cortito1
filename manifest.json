@@ -1,6 +1,6 @@
 {
- "name": "Cortito – Editor de video",
- "short_name": "Cortito",
+ "name": "GuiTube – Editor de video",
+ "short_name": "GuiTube",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
