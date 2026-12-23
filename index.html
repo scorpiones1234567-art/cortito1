@@ -282,7 +282,7 @@ async function expCascade(){
  for(const r of list){if(r>cap)continue;window.USED=0;
   try{if(await expHQ(r))return true}catch(e){last=(e&&e.message)||String(e);window.ERR=last;cap=(window.USED||r)-1;S.hq=0;S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='Falló en '+(window.USED||r)+'px ('+last+'). Probando una calidad menor…';await sleep(600)}}
  $('exm').textContent='El modo avanzado no pudo (último error: '+last+'). Probando el modo básico…';return false}
-function showDiag(){$('diag').textContent='Diagnóstico → WebCodecs: '+(window.VideoEncoder?'sí':'NO')+' · Librería MP4: '+(window.Mp4Muxer?'cargada':window.MUX_STATE=='fallo'?'NO cargó':'cargando…')+' · Audio: '+(window.AudioEncoder?'sí':'NO')}
+function showDiag(){$('diag').textContent='Diagnóstico → WebCodecs: '+(window.VideoEncoder?'sí':'NO')+' · Librería MP4: '+(window.Mp4Muxer?'cargada':window.MUX_STATE=='fallo'?'NO cargó':'cargando…')+' · Audio: '+(window.AudioEncoder?'sí':'NO')+' · Video legible: '+(window.CLEAN||'sin probar')+' · v4'}
 setInterval(showDiag,1000);showDiag();
 const PX=document.createElement('canvas'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 {const rr=$('res').parentNode;document.querySelector('header').insertBefore($('res'),$('topx'));rr.style.display='none'}
@@ -343,7 +343,8 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{const cl=b.c
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',!cl&&x==b));
  document.querySelectorAll('.pan').forEach(p=>p.classList.toggle('on',!cl&&p.id==b.dataset.t))});
 
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);say('Cargando…')};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;say('Cargando…');window.CLEAN='';if(f.size>150e6){vid.src=URL.createObjectURL(f);return}const fr=new FileReader();fr.onload=()=>vid.src=fr.result;fr.onerror=()=>say('No se pudo leer el archivo.');fr.readAsDataURL(f)};
+vid.addEventListener('seeked',()=>{try{const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');g.drawImage(vid,0,0,2,2);g.getImageData(0,0,1,1);window.CLEAN='sí'}catch(e){window.CLEAN='NO'}});
 vid.onloadedmetadata=()=>{$('seek').max=dur();S.ti=0;S.to=0;vid.playbackRate=+$('spd').value;$('home').style.display='none';S.tx.forEach(t=>{t.s=0;t.e=dur()});const q=vid.videoWidth/vid.videoHeight;$('ar').value=q<.8?'9/16':q<1.25?'1/1':'16/9';[cv.width,cv.height]=SZ[$('ar').value];vid.currentTime=.01;say('Listo. Prueba una plantilla.')};
 vid.onerror=()=>{const c=vid.error?vid.error.code:0;say('No se pudo reproducir ese video (código '+c+'). Si es HEVC o muy pesado, prueba con un MP4 H.264.');$('exm').textContent='Error de video código '+c}
 $('play').onclick=()=>{if(!vid.src)return;if(vid.paused){AC();vid.muted=false;if(vid.currentTime<S.ti||vid.currentTime>=trimEnd()-.1)vid.currentTime=S.ti;vid.play()}else vid.pause()};
