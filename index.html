@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Cortito – Editor de video</title>
+<title>GuiTube – Editor de video</title>
 <script>window.MUX_STATE='cargando';(function(){const U=['https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js','https://unpkg.com/mp4-muxer@5.1.3/build/mp4-muxer.js','https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.0/build/mp4-muxer.js','https://cdn.jsdelivr.net/npm/mp4-muxer/build/mp4-muxer.js'];let i=0;function n(){if(window.Mp4Muxer){window.MUX_STATE='ok';return}if(i>=U.length){window.MUX_STATE='fallo';return}const s=document.createElement('script');s.src=U[i++];s.onload=()=>{if(window.Mp4Muxer)window.MUX_STATE='ok';else n()};s.onerror=n;document.head.appendChild(s)}n()})();</script>
 <link rel='manifest' href='manifest.json'><meta name='theme-color' content='#0b0b0d'><link rel='icon' href='icon-192.png'>
 <meta name="claude:search" content="Editor de video en el navegador. Sube un video, elige una plantilla, agrega textos con muchos estilos de letra y animaciones, mejora la imagen con un botón automático y descarga el resultado. Incluye línea de tiempo, stickers, ajustes de color, recorte, velocidad, volteo y fundido. Parecido a CapCut o InShot.">
@@ -95,9 +95,9 @@ h1{cursor:pointer}
 </style>
 </head>
 <body>
-<div id='home'><div class='hbox'><div class='logo'>▶</div><h2>Cortito</h2><p>Editor de video gratis y sin marca de agua. Plantillas, efectos, letras y exportación hasta 4K.</p><label class='bigbtn' for='file'>＋ Nuevo proyecto</label><button id='hback' style='display:none'>Seguir editando</button><ul><li>🎬 23 plantillas</li><li>✨ 14 efectos</li><li>🔤 50+ tipos de letra</li><li>🎵 Música y recorte</li></ul></div></div>
+<div id='home'><div class='hbox'><div class='logo'>▶</div><h2>GuiTube</h2><p>Editor de video gratis y sin marca de agua. Plantillas, efectos, letras y exportación hasta 4K.</p><label class='bigbtn' for='file'>＋ Nuevo proyecto</label><button id='hback' style='display:none'>Seguir editando</button><ul><li>🎬 23 plantillas</li><li>✨ 14 efectos</li><li>🔤 50+ tipos de letra</li><li>🎵 Música y recorte</li></ul></div></div>
 <main>
-<header><h1>Cortito</h1><button class='p' id='topx'>Exportar</button></header>
+<header><h1>GuiTube</h1><button class='p' id='topx'>Exportar</button></header>
 <div class="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
 <video id="vid" playsinline muted></video>
 <div class="bar">
@@ -213,8 +213,8 @@ TPL.forEach((p,i)=>{const b=document.createElement('button');b.className='tpl';b
 
 function newText(o){return Object.assign({t:'Tu texto',font:'Bebas Neue',size:110,color:'#ffffff',stroke:'#000000',sw:4,anim:'fade',x:.5,y:.5,glow:0,bg:'',s:0,e:dur()},o||{})}
 function load(f){return document.fonts.load('40px "'+f+'"')}
-function applyTpl(i){const p=TPL[i];S.flt=FILTERS[p.f];if(p.x!=null){S.fxs={};p.x.split(',').forEach(k=>k&&(S.fxs[k]=1));syncfx()}$('flt').value=S.flt;
- const t=newText(p.t);S.tx.push(t);S.sel=S.tx.length-1;load(t.font);sync();say('Plantilla “'+p.n+'” aplicada. Edita el texto en la pestaña Texto.')}
+function applyTpl(i){const p=TPL[i];S.flt=FILTERS[p.f];S.fxs={};(p.x||'').split(',').forEach(k=>k&&(S.fxs[k]=1));syncfx();$('flt').value=S.flt;
+ const t=newText(p.t);t.tpl=1;const j=S.tx.findIndex(a=>a.tpl);if(j>=0){S.tx[j]=t;S.sel=j}else{S.tx.push(t);S.sel=S.tx.length-1}load(t.font);sync();say('Plantilla “'+p.n+'” aplicada. Edita el texto en la pestaña Texto.')}
 function sync(){
  $('chips').innerHTML='';S.tx.forEach((t,i)=>{const b=document.createElement('button');b.textContent=(t.t.split('\n')[0]||'…').slice(0,12);b.className=i==S.sel?'on':'';b.onclick=()=>{S.sel=i;sync()};$('chips').appendChild(b)});
  const t=S.tx[S.sel];if(!t)return;
@@ -304,7 +304,9 @@ async function expHQ(R){R=R||+$('res').value;
   let n=0;try{await add(vid.src,vid.volume,S.ti,false,spd);n++}catch(e){}
   if(mus.src){try{await add(mus.src,mus.volume,0,true,1);n++}catch(e){}}
   if(n)ab=await oc.startRendering()}catch(e){ab=null}
- const hasA=!!ab&&!!window.AudioEncoder;
+ const acfg={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000};
+ let hasA=false;if(ab&&window.AudioEncoder){try{hasA=(await AudioEncoder.isConfigSupported(acfg)).supported}catch(e){}}
+ if(ab&&!hasA)throw new Error('no se puede codificar el audio en MP4');
  const mx=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:cod,width:W,height:H},audio:hasA?{codec:'aac',numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory'});
  let err=null;
  const ve=new VideoEncoder({output:(c,m)=>mx.addVideoChunk(c,m),error:e=>err=e});ve.configure(cfg);
@@ -319,15 +321,19 @@ async function expHQ(R){R=R||+$('res').value;
    if(i%10==0)msg('Creando video… '+Math.round(i/N*100)+'%');
   }
   await ve.flush();
-  if(hasA){const ac={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:192000};
-   if((await AudioEncoder.isConfigSupported(ac)).supported){const ae=new AudioEncoder({output:(c,m)=>mx.addAudioChunk(c,m),error:e=>err=e});ae.configure(ac);
-    for(let i=0;i<ab.length;i+=4800){const n=Math.min(4800,ab.length-i),d=new Float32Array(n*2);d.set(ab.getChannelData(0).subarray(i,i+n),0);d.set(ab.getChannelData(1).subarray(i,i+n),n);ae.encode(new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d}))}
-    await ae.flush()}}
+  if(hasA){const ae=new AudioEncoder({output:(c,m)=>mx.addAudioChunk(c,m),error:e=>err=e});ae.configure(acfg);
+   for(let i=0;i<ab.length;i+=4800){const n=Math.min(4800,ab.length-i),d=new Float32Array(n*2);d.set(ab.getChannelData(0).subarray(i,i+n),0);d.set(ab.getChannelData(1).subarray(i,i+n),n);ae.encode(new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d}))}
+   await ae.flush();ae.close();if(err)throw err}
   mx.finalize();
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mx.target.buffer],{type:'video/mp4'}));a.download='mi-video.mp4';a.click();
+  
   msg('Listo: se descargó mi-video.mp4 en '+W+'x'+H+(W<Math.round(o[0]*R/Math.max(o[0],o[1]))-2?' (tu celular no admite la calidad elegida, se usó la mayor posible).':'.'));
+  save(new Blob([mx.target.buffer],{type:'video/mp4'}),'guitube.mp4');
  }finally{try{ve.close()}catch(e){}S.rec=false;S.hq=0;[cv.width,cv.height]=SZ[$('ar').value];vid.currentTime=S.ti}
  return true}
+function save(blob,name){const get=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()};get();
+ const box=$('exm'),add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.style.margin='8px 8px 0 0';b.onclick=f;box.appendChild(b)};
+ box.appendChild(document.createElement('br'));add('Descargar otra vez',get);
+ const file=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[file]}))add('Compartir',()=>navigator.share({files:[file]}).catch(()=>{}))}
 const BR=()=>({1280:6e6,1920:12e6,2560:20e6,3840:45e6,7680:90e6})[$('res').value];
 $('add').onclick=()=>{S.tx.push(newText());S.sel=S.tx.length-1;sync()};
 $('del').onclick=()=>{if(S.sel<0)return;S.tx.splice(S.sel,1);S.sel=S.tx.length-1;sync()};
@@ -339,7 +345,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{const cl=b.c
  document.querySelectorAll('.pan').forEach(p=>p.classList.toggle('on',!cl&&p.id==b.dataset.t))});
 
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);say('Cargando…')};
-vid.onloadedmetadata=()=>{$('seek').max=dur();S.ti=0;S.to=0;vid.playbackRate=+$('spd').value;$('home').style.display='none';S.tx.forEach(t=>{if(t.e>dur()||t.e<=0)t.e=dur()});vid.currentTime=0;say('Listo. Prueba una plantilla.')};
+vid.onloadedmetadata=()=>{$('seek').max=dur();S.ti=0;S.to=0;vid.playbackRate=+$('spd').value;$('home').style.display='none';S.tx.forEach(t=>{t.s=0;t.e=dur()});const q=vid.videoWidth/vid.videoHeight;$('ar').value=q<.8?'9/16':q<1.25?'1/1':'16/9';[cv.width,cv.height]=SZ[$('ar').value];vid.currentTime=.01;say('Listo. Prueba una plantilla.')};
 vid.onerror=()=>{const c=vid.error?vid.error.code:0;say('No se pudo reproducir ese video (código '+c+'). Si es HEVC o muy pesado, prueba con un MP4 H.264.');$('exm').textContent='Error de video código '+c}
 $('play').onclick=()=>{if(!vid.src)return;if(vid.paused){AC();vid.muted=false;if(vid.currentTime<S.ti||vid.currentTime>=trimEnd()-.1)vid.currentTime=S.ti;vid.play()}else vid.pause()};
 vid.onplay=()=>{$('play').textContent='⏸';if(mus.src){mus.currentTime=Math.max(0,vid.currentTime-S.ti);mus.play().catch(()=>{})}};vid.onpause=()=>{$('play').textContent='▶';mus.pause()};
@@ -417,7 +423,7 @@ $('exp').onclick=async()=>{if(false){$('exm').textContent='La exportación 4K ne
  try{vid.muted=false;AC();if(AU&&AU.d)AU.d.stream.getAudioTracks().forEach(t=>st.addTrack(t));else{const vs=vid.captureStream?vid.captureStream():null;if(vs)vs.getAudioTracks().forEach(t=>st.addTrack(t))}}catch(e){}
  const ch=[],mr=MR=new MediaRecorder(st,{videoBitsPerSecond:BR(),mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm'});
  mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
- mr.onstop=()=>{S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];vid.muted=true;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='mi-video.webm';a.click();$('exm').textContent='Listo: se descargó mi-video.webm.'};
+ mr.onstop=()=>{S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];vid.muted=true;$('exm').textContent='Listo: se descargó guitube.webm.';save(new Blob(ch,{type:'video/webm'}),'guitube.webm')};
  vid.onended=()=>{mr.state!='inactive'&&mr.stop();vid.onended=null};
  S.rec=true;vid.muted=false;vid.currentTime=S.ti;vid.onseeked=()=>{vid.onseeked=null;mr.start();vid.play()};
  $('exm').textContent='Grabando… no cierres esta pantalla.';setTimeout(()=>{if(S.rec&&vid.currentTime<=S.ti+.05){try{MR.onstop=null;MR.ondataavailable=null;MR.stop()}catch(e){}S.rec=false;vid.pause();[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='La grabación no avanzó. Prueba con calidad 1080p o 720p.'}},6000)};
