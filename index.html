@@ -280,7 +280,7 @@ $('tl').onpointerup=$('tl').onpointercancel=()=>{if(TD||TS)SK=1;TD=null;TS=0};
 async function expCascade(){
  const want=+$('res').value,list=[7680,3840,2560,1920,1280].filter(r=>r<=want);let cap=1e9,last='';
  for(const r of list){if(r>cap)continue;window.USED=0;
-  try{if(await expHQ(r))return true}catch(e){last=(e&&e.message)||String(e);cap=(window.USED||r)-1;S.hq=0;S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='Falló en '+(window.USED||r)+'px ('+last+'). Probando una calidad menor…';await sleep(600)}}
+  try{if(await expHQ(r))return true}catch(e){last=(e&&e.message)||String(e);window.ERR=last;cap=(window.USED||r)-1;S.hq=0;S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='Falló en '+(window.USED||r)+'px ('+last+'). Probando una calidad menor…';await sleep(600)}}
  $('exm').textContent='El modo avanzado no pudo (último error: '+last+'). Probando el modo básico…';return false}
 function showDiag(){$('diag').textContent='Diagnóstico → WebCodecs: '+(window.VideoEncoder?'sí':'NO')+' · Librería MP4: '+(window.Mp4Muxer?'cargada':window.MUX_STATE=='fallo'?'NO cargó':'cargando…')+' · Audio: '+(window.AudioEncoder?'sí':'NO')}
 setInterval(showDiag,1000);showDiag();
@@ -304,10 +304,9 @@ async function expHQ(R){R=R||+$('res').value;
   let n=0;try{await add(vid.src,vid.volume,S.ti,false,spd);n++}catch(e){}
   if(mus.src){try{await add(mus.src,mus.volume,0,true,1);n++}catch(e){}}
   if(n)ab=await oc.startRendering()}catch(e){ab=null}
- const acfg={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000};
- let hasA=false;if(ab&&window.AudioEncoder){try{hasA=(await AudioEncoder.isConfigSupported(acfg)).supported}catch(e){}}
- if(ab&&!hasA)throw new Error('no se puede codificar el audio en MP4');
- const mx=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:cod,width:W,height:H},audio:hasA?{codec:'aac',numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory'});
+ let acfg,acod;
+ let hasA=false;if(ab&&window.AudioEncoder){for(const[c,m]of[['mp4a.40.2','aac'],['opus','opus']]){const x={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(x)).supported){acfg=x;acod=m;hasA=true;break}}catch(e){}}}
+ const mx=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:cod,width:W,height:H},audio:hasA?{codec:acod,numberOfChannels:2,sampleRate:48000}:undefined,fastStart:'in-memory'});
  let err=null;
  const ve=new VideoEncoder({output:(c,m)=>mx.addVideoChunk(c,m),error:e=>err=e});ve.configure(cfg);
  S.rec=true;S.hq=1;cv.width=W;cv.height=H;vid.pause();
@@ -326,7 +325,7 @@ async function expHQ(R){R=R||+$('res').value;
    await ae.flush();ae.close();if(err)throw err}
   mx.finalize();
   
-  msg('Listo: se descargó mi-video.mp4 en '+W+'x'+H+(W<Math.round(o[0]*R/Math.max(o[0],o[1]))-2?' (tu celular no admite la calidad elegida, se usó la mayor posible).':'.'));
+  msg((ab&&!hasA?'Aviso: tu celular no permitió guardar el sonido. ':'')+'Listo: se descargó mi-video.mp4 en '+W+'x'+H+(W<Math.round(o[0]*R/Math.max(o[0],o[1]))-2?' (tu celular no admite la calidad elegida, se usó la mayor posible).':'.'));
   save(new Blob([mx.target.buffer],{type:'video/mp4'}),'guitube.mp4');
  }finally{try{ve.close()}catch(e){}S.rec=false;S.hq=0;[cv.width,cv.height]=SZ[$('ar').value];vid.currentTime=S.ti}
  return true}
@@ -415,7 +414,7 @@ function render(){
  }
 draw();
 
-$('exp').onclick=async()=>{if(false){$('exm').textContent='La exportación 4K necesita Chrome actualizado e internet para cargar la librería mp4-muxer. Recarga la página e intenta otra vez.';return}if(vid.src&&window.VideoEncoder&&window.Mp4Muxer&&!S.rec){try{if(await expCascade())return}catch(e){S.hq=0;S.rec=false;$('exm').textContent='Error al exportar: '+(e&&e.message||e)+'. Prueba una calidad menor (1080p).';if(+$('res').value>=2560)return}}
+$('exp').onclick=async()=>{window.ERR='';if(vid.src)AC();if(false){$('exm').textContent='La exportación 4K necesita Chrome actualizado e internet para cargar la librería mp4-muxer. Recarga la página e intenta otra vez.';return}if(vid.src&&window.VideoEncoder&&window.Mp4Muxer&&!S.rec){try{if(await expCascade())return}catch(e){S.hq=0;S.rec=false;$('exm').textContent='Error al exportar: '+(e&&e.message||e)+'. Prueba una calidad menor (1080p).';if(+$('res').value>=2560)return}}
  if(!vid.src){$('exm').textContent='Primero elige un video.';return}
  if(!window.MediaRecorder){$('exm').textContent='Este navegador no puede grabar video. Prueba con Chrome.';return}
  {const o=SZ[$('ar').value],k=+$('res').value/Math.max(o[0],o[1]);cv.width=Math.round(o[0]*k);cv.height=Math.round(o[1]*k)}
@@ -425,8 +424,8 @@ $('exp').onclick=async()=>{if(false){$('exm').textContent='La exportación 4K ne
  mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
  mr.onstop=()=>{S.rec=false;[cv.width,cv.height]=SZ[$('ar').value];vid.muted=true;$('exm').textContent='Listo: se descargó guitube.webm.';save(new Blob(ch,{type:'video/webm'}),'guitube.webm')};
  vid.onended=()=>{mr.state!='inactive'&&mr.stop();vid.onended=null};
- S.rec=true;vid.muted=false;vid.currentTime=S.ti;vid.onseeked=()=>{vid.onseeked=null;mr.start();vid.play()};
- $('exm').textContent='Grabando… no cierres esta pantalla.';setTimeout(()=>{if(S.rec&&vid.currentTime<=S.ti+.05){try{MR.onstop=null;MR.ondataavailable=null;MR.stop()}catch(e){}S.rec=false;vid.pause();[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='La grabación no avanzó. Prueba con calidad 1080p o 720p.'}},6000)};
+ S.rec=true;vid.muted=false;vid.currentTime=S.ti;vid.onseeked=()=>{vid.onseeked=null;mr.start();vid.play().catch(()=>{const b=document.createElement('button');b.className='p';b.textContent='Toca para grabar';b.onclick=()=>{b.remove();S.rec=true;AC();vid.play()};$('exm').appendChild(b);S.rec=false;vid.pause()})};
+ $('exm').textContent='Grabando… no cierres esta pantalla.';setTimeout(()=>{if(S.rec&&vid.currentTime<=S.ti+.05){try{MR.onstop=null;MR.ondataavailable=null;MR.stop()}catch(e){}S.rec=false;vid.pause();[cv.width,cv.height]=SZ[$('ar').value];$('exm').textContent='La grabación no avanzó. Error del modo avanzado: '+(window.ERR||'ninguno')}},6000)};
 </script>
 </body>
 </html>
